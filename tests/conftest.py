@@ -23,40 +23,71 @@ from agentic_doc.common import (
 )
 
 
-@pytest.fixture(scope="session")
-def sample_pdf_path():
-    # Uncomment below to test a more complex pdf
-    # file_url = "https://upload.wikimedia.org/wikipedia/commons/8/85/I-20-sample.pdf"
+def _download_or_generate_pdf(file_path: Path) -> Path:
+    """Try to download a sample PDF; fall back to generating one locally."""
     file_url = "https://www.adobe.com/support/products/enterprise/knowledgecenter/media/c4611_sample_explain.pdf"
-    file_path = Path(__file__).parent.parent / "temp_test_data" / "sample.pdf"
     file_path.parent.mkdir(parents=True, exist_ok=True)
     if file_path.exists():
         file_path.unlink()
 
-    with httpx.stream("GET", file_url) as r:
-        r.raise_for_status()
-        with open(file_path, "wb") as f:
-            for chunk in r.iter_bytes(chunk_size=8192):
-                f.write(chunk)
+    try:
+        with httpx.stream("GET", file_url) as r:
+            r.raise_for_status()
+            with open(file_path, "wb") as f:
+                for chunk in r.iter_bytes(chunk_size=8192):
+                    f.write(chunk)
+    except Exception:
+        styles = getSampleStyleSheet()
+        doc = SimpleDocTemplate(str(file_path), pagesize=letter)
+        doc.build([
+            Paragraph("Sample PDF Document", styles["Heading1"]),
+            Paragraph("This is a locally-generated sample PDF for testing.", styles["Normal"]),
+            PageBreak(),
+            Paragraph("Page 2 of the sample document.", styles["Normal"]),
+        ])
 
     return file_path
+
+
+def _download_or_generate_image(file_path: Path) -> Path:
+    """Try to download a sample image; fall back to generating one locally."""
+    file_url = "https://upload.wikimedia.org/wikipedia/commons/3/34/Sample_web_form.png"
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    if file_path.exists():
+        file_path.unlink()
+
+    try:
+        with httpx.stream("GET", file_url) as r:
+            r.raise_for_status()
+            with open(file_path, "wb") as f:
+                for chunk in r.iter_bytes(chunk_size=8192):
+                    f.write(chunk)
+    except Exception:
+        from PIL import Image as PILImage, ImageDraw
+
+        img = PILImage.new("RGB", (400, 300), color=(255, 255, 255))
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([20, 20, 380, 280], outline=(0, 0, 0))
+        draw.text((30, 30), "Sample Web Form", fill=(0, 0, 0))
+        draw.rectangle([30, 80, 370, 110], outline=(128, 128, 128))
+        draw.text((35, 85), "Name: _______________", fill=(0, 0, 0))
+        draw.rectangle([30, 130, 370, 160], outline=(128, 128, 128))
+        draw.text((35, 135), "Email: _______________", fill=(0, 0, 0))
+        img.save(file_path)
+
+    return file_path
+
+
+@pytest.fixture(scope="session")
+def sample_pdf_path():
+    file_path = Path(__file__).parent.parent / "temp_test_data" / "sample.pdf"
+    return _download_or_generate_pdf(file_path)
 
 
 @pytest.fixture(scope="session")
 def sample_image_path():
-    file_url = "https://upload.wikimedia.org/wikipedia/commons/3/34/Sample_web_form.png"
     file_path = Path(__file__).parent.parent / "temp_test_data" / "sample.png"
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    if file_path.exists():
-        file_path.unlink()
-
-    with httpx.stream("GET", file_url) as r:
-        r.raise_for_status()
-        with open(file_path, "wb") as f:
-            for chunk in r.iter_bytes(chunk_size=8192):
-                f.write(chunk)
-
-    return file_path
+    return _download_or_generate_image(file_path)
 
 
 @pytest.fixture

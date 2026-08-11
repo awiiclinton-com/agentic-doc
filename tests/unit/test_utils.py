@@ -97,9 +97,9 @@ def test_check_endpoint_and_api_key_success():
     valid_api_key = base64.b64encode(b"user:pass").decode()
 
     mock_resp = MagicMock()
-    mock_resp.json.return_value = {}
+    mock_resp.status_code = 200
 
-    with patch("agentic_doc.utils.requests.get", return_value=mock_resp):
+    with patch("agentic_doc.utils.requests.head", return_value=mock_resp):
         check_endpoint_and_api_key("https://example.com", valid_api_key)
 
 
